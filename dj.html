@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel DJ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head><body class="dj">
+<header class="top">
+  <div><p class="eyebrow" id="ev">Evento</p><h1>Panel del DJ</h1></div>
+  <div class="row" id="topActs" hidden style="margin:0">
+    <button type="button" id="qrBtn" class="ghost">Mostrar QR</button>
+    <button type="button" id="out" class="ghost">Salir</button>
+  </div>
+</header>
+<main>
+  <form id="login" class="login">
+    <p class="sub" style="color:var(--mute)">Entra con el correo y la contraseña de DJ que creaste en Firebase.</p>
+    <input id="em" type="email" placeholder="Correo" autocomplete="username" required>
+    <input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    <button>Entrar</button>
+    <p id="lmsg" class="msg err" role="status"></p>
+  </form>
+
+  <section id="panel" hidden>
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="Filtrar pedidos">
+        <button type="button" data-tab="pending" aria-pressed="true">Pendientes <b id="n-pending">0</b></button>
+        <button type="button" data-tab="later" aria-pressed="false">Más tarde <b id="n-later">0</b></button>
+        <button type="button" data-tab="played" aria-pressed="false">Sonaron <b id="n-played">0</b></button>
+        <button type="button" data-tab="discarded" aria-pressed="false">Descartadas <b id="n-discarded">0</b></button>
+      </div>
+      <select id="sort" aria-label="Ordenar">
+        <option value="arrival">Orden de llegada</option>
+        <option value="votes">Más votadas primero</option>
+      </select>
+      <label class="switch"><input type="checkbox" id="openSw" checked> Pedidos abiertos</label>
+      <label class="switch"><input type="checkbox" id="hideE"> Ocultar explícitas</label>
+    </div>
+    <p id="pmsg" class="msg" role="status" aria-live="polite"></p>
+    <ul id="list" class="list"></ul>
+    <div class="row" style="margin-top:30px"><button type="button" id="clearBtn" class="ghost">Borrar toda la lista…</button></div>
+  </section>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h3>¿Borrar toda la lista?</h3>
+    <p>Se eliminan todos los pedidos (pendientes, sonados y descartados). No se puede deshacer. Úsalo para limpiar las pruebas antes del evento.</p>
+    <div class="row"><button value="cancel" class="ghost">Cancelar</button><button value="ok">Sí, borrar todo</button></div>
+  </form>
+</dialog>
+
+<div id="qr" class="qr" hidden>
+  <h2>Pide tu canción 🎧</h2>
+  <div id="qrbox"></div>
+  <p id="qrurl"></p>
+  <button type="button" id="qrClose">Cerrar</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module" src="dj.js"></script>
+</body></html>

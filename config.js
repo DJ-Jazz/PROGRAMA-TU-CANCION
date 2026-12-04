@@ -1,0 +1,26 @@
+// ==== CONFIGURACIÓN DE LA APP "PIDE TU CANCIÓN" ====
+// 1) Pega aquí los datos de tu proyecto de Firebase
+//    (Consola de Firebase → Configuración del proyecto → Tus apps → SDK setup → Config).
+//    Estos datos NO son contraseñas: identifican tu proyecto. La seguridad la dan las reglas.
+export const firebaseConfig = {
+  apiKey: "AIzaSyAS52UBVVVLQKY9bTu-j-4tEthXw9V1Od0",
+  authDomain: "programa-tu-cancion.firebaseapp.com",
+  projectId: "programa-tu-cancion",
+  storageBucket: "programa-tu-cancion.firebasestorage.app",
+  messagingSenderId: "181363061725",
+  appId: "1:181363061725:web:ba7c2c3b6fc7fcc4937c34"
+};
+
+// 2) Textos que ven los invitados
+export const DJ_NAME = "DJ";                       // Tu nombre artístico
+export const EVENT_NAME = "Fiesta de fin de año";  // Nombre del evento
+
+// Instagram del DJ (sin @). Antes de su primer pedido, el invitado pasa por tu perfil.
+// Déjalo vacío ("") para desactivar este paso.
+export const INSTAGRAM_USER = "dj_gemini_is";
+
+// 3) Límite de pedidos por celular (anti-spam)
+export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos
+
+// 4) País del catálogo de búsqueda (CO = Colombia)
+export const COUNTRY = "CO";
