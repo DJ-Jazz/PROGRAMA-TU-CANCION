@@ -6,9 +6,9 @@
   const ctx = cv.getContext("2d");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Luces amarillas: guirnalda en espiral + algunas sueltas
+  // Guirnalda en espiral de luces rojas + luces amarillas sueltas
   const lights = [];
-  for (let i = 0; i < 120; i++) { const t = 0.08 + 0.9 * (i / 120); lights.push({ t, a: t * Math.PI * 2 * 5 }); }
+  for (let i = 0; i < 120; i++) { const t = 0.08 + 0.9 * (i / 120); lights.push({ t, a: t * Math.PI * 2 * 5, red: true }); }
   for (let i = 0; i < 70; i++) lights.push({ t: 0.12 + 0.86 * Math.sqrt(Math.random()), a: Math.random() * Math.PI * 2, tw: Math.random() * 6 });
 
   let W = 0, H = 0;
@@ -85,8 +85,9 @@
       const tw = l.tw != null ? 0.55 + 0.45 * Math.sin(now / 280 + l.tw) : 1;
       const a = Math.min(1, (z + 0.05) * 2.5) * tw;
       const r = (1.6 + 1.6 * z) * sc;
-      ctx.shadowColor = "rgba(255,200,40,.95)"; ctx.shadowBlur = 10 * z;
-      ctx.fillStyle = `rgba(255,214,70,${a})`;
+      const c = l.red ? "235,40,40" : "255,214,70";
+      ctx.shadowColor = `rgba(${c},.95)`; ctx.shadowBlur = 10 * z;
+      ctx.fillStyle = `rgba(${c},${a})`;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.shadowBlur = 0;
