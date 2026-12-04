@@ -5,7 +5,7 @@ import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER } f
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
-$("dj").textContent = DJ_NAME;
+if ($("dj")) $("dj").textContent = DJ_NAME;
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);

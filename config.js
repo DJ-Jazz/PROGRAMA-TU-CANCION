@@ -1,4 +1,4 @@
-// ==== CONFIGURACIÓN DE LA APP "PIDE TU CANCIÓN" ====
+// ==== CONFIGURACIÓN DE LA APP "PROGRAMA TU CANCIÓN" ====
 // 1) Pega aquí los datos de tu proyecto de Firebase
 //    (Consola de Firebase → Configuración del proyecto → Tus apps → SDK setup → Config).
 //    Estos datos NO son contraseñas: identifican tu proyecto. La seguridad la dan las reglas.
@@ -12,7 +12,7 @@ export const firebaseConfig = {
 };
 
 // 2) Textos que ven los invitados
-export const DJ_NAME = "DJ";                       // Tu nombre artístico
+export const DJ_NAME = "Dj Jazz";                    // Tu nombre artístico
 export const EVENT_NAME = "Fiesta de fin de año";  // Nombre del evento
 
 // Instagram del DJ (sin @). Antes de su primer pedido, el invitado pasa por tu perfil.

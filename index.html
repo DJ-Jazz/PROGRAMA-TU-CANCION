@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pide tu canción</title>
+<title>Programa tu Canción</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head><body class="guest">
-<header class="top">
+<header class="top hero">
+  <img class="poster" src="jazz-on.jpg" alt="Dj Jazz en la cabina: Jazz On" width="985" height="1430">
   <p class="eyebrow" id="ev">Fiesta</p>
-  <h1>Pide tu canción 🎧</h1>
-  <p class="sub">Búscala y envíasela a <span id="dj">el DJ</span>. El DJ la tendrá en cuenta para el mejor momento de la noche. ¡Tú solo disfruta! 🕺💃</p>
+  <h1>Programa tu <span class="gold">Canción</span></h1>
+  <p class="sub">Tú eliges el tema. Yo elijo el momento. 🎧</p>
 </header>
 <main>
   <form id="f" class="search" role="search">
@@ -18,6 +19,7 @@
   <p id="msg" class="msg" role="status" aria-live="polite">Conectando…</p>
   <ul id="res" class="list"></ul>
 </main>
+<footer class="foot"><a href="https://www.instagram.com/dj_gemin_is/" target="_blank" rel="noopener">@dj_gemin_is</a></footer>
 <dialog id="dlg">
   <form method="dialog" id="dform">
     <img id="dimg" alt="">
