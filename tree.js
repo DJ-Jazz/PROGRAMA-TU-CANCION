@@ -1,4 +1,4 @@
-// Árbol de Navidad de luces que gira en 3D y suelta notas musicales.
+// Árbol de Navidad verde tradicional que gira, con luces amarillas, estrella y notas musicales que suben.
 (() => {
   const stage = document.getElementById("treeStage");
   const cv = document.getElementById("tree");
@@ -6,22 +6,14 @@
   const ctx = cv.getContext("2d");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Luces del árbol: dos espirales (dorada y roja) + luces sueltas
+  // Luces amarillas: guirnalda en espiral + algunas sueltas
   const lights = [];
-  const N = 170;
-  for (let i = 0; i < N; i++) {
-    const t = i / N;
-    lights.push({ t, a: t * Math.PI * 2 * 7, c: "gold", s: 1 });
-    lights.push({ t, a: t * Math.PI * 2 * 7 + Math.PI, c: i % 9 === 0 ? "white" : "red", s: 0.9 });
-  }
-  for (let i = 0; i < 90; i++) {
-    lights.push({ t: Math.sqrt(Math.random()), a: Math.random() * Math.PI * 2, c: ["green", "green", "gold", "white"][i % 4], s: 0.7, tw: Math.random() * 6 });
-  }
-  const COL = { gold: [255, 194, 26], red: [255, 70, 60], green: [70, 210, 120], white: [255, 248, 225] };
+  for (let i = 0; i < 120; i++) { const t = 0.08 + 0.9 * (i / 120); lights.push({ t, a: t * Math.PI * 2 * 5 }); }
+  for (let i = 0; i < 70; i++) lights.push({ t: 0.12 + 0.86 * Math.sqrt(Math.random()), a: Math.random() * Math.PI * 2, tw: Math.random() * 6 });
 
-  let W = 0, H = 0, dpr = 1;
+  let W = 0, H = 0;
   function size() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = stage.clientWidth; H = stage.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     cv.style.width = W + "px"; cv.style.height = H + "px";
@@ -29,30 +21,44 @@
   }
   size(); addEventListener("resize", size);
 
-  // Coordenadas del árbol en pantalla
   const geo = () => {
-    const top = H * 0.14, bottom = H * 0.9;
-    const R = Math.min(W * 0.36, (bottom - top) * 0.42);
-    return { top, bottom, R, cx: W / 2 };
+    const top = H * 0.12, bottom = H * 0.86;
+    const R = Math.min(W * 0.4, (bottom - top) * 0.45);
+    return { top, bottom, R, cx: W / 2, h: bottom - top };
   };
-  function project(l, rot) {
-    const g = geo();
-    const ang = l.a + rot;
-    const r = l.t * g.R;
-    const x = g.cx + Math.sin(ang) * r;
-    const z = Math.cos(ang); // 1 = al frente, -1 = atrás
-    const y = g.top + l.t * (g.bottom - g.top);
-    return { x, y, z };
+
+  // Ramas: 4 pisos verdes superpuestos, con borde inferior ondulado
+  const TIERS = [[0, 0.34], [0.2, 0.56], [0.4, 0.78], [0.6, 1]];
+  function tier(g, a, b, rot) {
+    const yT = g.top + a * g.h, yB = g.top + b * g.h;
+    const wB = g.R * b * 1.06;
+    const grd = ctx.createLinearGradient(g.cx - wB, 0, g.cx + wB, 0);
+    // la luz se desplaza al girar para dar volumen
+    const s = 0.5 + 0.18 * Math.sin(rot * 2);
+    grd.addColorStop(0, "#0b3d1d");
+    grd.addColorStop(Math.max(0.05, s - 0.25), "#14692f");
+    grd.addColorStop(s, "#1f8a3e");
+    grd.addColorStop(Math.min(0.95, s + 0.25), "#14692f");
+    grd.addColorStop(1, "#0a3519");
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.moveTo(g.cx, yT);
+    ctx.lineTo(g.cx + wB, yB);
+    const scallops = 5, step = (2 * wB) / scallops;
+    for (let i = 0; i < scallops; i++) {
+      const x1 = g.cx + wB - step * i, x2 = x1 - step;
+      ctx.quadraticCurveTo((x1 + x2) / 2, yB + g.h * 0.035, x2, yB);
+    }
+    ctx.closePath(); ctx.fill();
   }
 
   function star(x, y, r, glow) {
     ctx.save();
-    ctx.shadowColor = "rgba(255,210,60,.9)"; ctx.shadowBlur = 18 * glow;
+    ctx.shadowColor = "rgba(255,210,60,.95)"; ctx.shadowBlur = 20 * glow;
     ctx.fillStyle = "#ffd84a";
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
-      const rr = i % 2 ? r * 0.45 : r;
-      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const rr = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + i * Math.PI / 5;
       ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
     }
     ctx.closePath(); ctx.fill(); ctx.restore();
@@ -65,49 +71,53 @@
     ctx.clearRect(0, 0, W, H);
     const g = geo();
     // tronco
-    ctx.fillStyle = "#3a2a14";
-    ctx.fillRect(g.cx - W * 0.025, g.bottom + 2, W * 0.05, H * 0.06);
-    // luces ordenadas de atrás hacia adelante
-    const pts = lights.map(l => ({ l, p: project(l, rot) })).sort((a, b) => a.p.z - b.p.z);
-    for (const { l, p } of pts) {
-      const depth = (p.z + 1) / 2; // 0 atrás, 1 adelante
-      const tw = l.tw != null ? 0.6 + 0.4 * Math.sin(now / 300 + l.tw) : 1;
-      const [r, gg, b] = COL[l.c];
-      const rad = (1.2 + 2.3 * depth) * l.s * (W / 320);
-      ctx.fillStyle = `rgba(${r},${gg},${b},${(0.18 + 0.82 * depth) * tw})`;
-      if (depth > 0.75) { ctx.shadowColor = `rgba(${r},${gg},${b},.8)`; ctx.shadowBlur = 8; } else ctx.shadowBlur = 0;
-      ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#5a3a1a";
+    ctx.fillRect(g.cx - g.R * 0.12, g.bottom + g.h * 0.02, g.R * 0.24, g.h * 0.09);
+    // ramas
+    for (const [a, b] of TIERS) tier(g, a, b, rot);
+    // luces amarillas (solo las del frente; las de atrás quedan tapadas por el árbol)
+    const sc = W / 320;
+    for (const l of lights) {
+      const ang = l.a + rot, z = Math.cos(ang);
+      if (z < -0.05) continue;
+      const x = g.cx + Math.sin(ang) * l.t * g.R * 0.86;
+      const y = g.top + l.t * g.h;
+      const tw = l.tw != null ? 0.55 + 0.45 * Math.sin(now / 280 + l.tw) : 1;
+      const a = Math.min(1, (z + 0.05) * 2.5) * tw;
+      const r = (1.6 + 1.6 * z) * sc;
+      ctx.shadowColor = "rgba(255,200,40,.95)"; ctx.shadowBlur = 10 * z;
+      ctx.fillStyle = `rgba(255,214,70,${a})`;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.shadowBlur = 0;
-    star(g.cx, g.top - H * 0.035, W * 0.06, 0.7 + 0.3 * Math.sin(now / 400));
+    star(g.cx, g.top - g.h * 0.02, W * 0.065, 0.7 + 0.3 * Math.sin(now / 400));
     if (!still) requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
 
-  // Notas musicales que salen del árbol
+  // Notas musicales que suben desde la base del árbol
   if (still || !stage.animate) return;
   const GLYPHS = ["♪", "♫", "♬", "♩"];
   const COLORS = ["#ffc21a", "#fff4d6", "#ff5a4a", "#ffd84a"];
   function note() {
     if (document.hidden) return;
     const g = geo();
-    const t = 0.15 + Math.random() * 0.75;
-    const side = Math.random() < 0.5 ? -1 : 1;
-    const x0 = g.cx + side * t * g.R * (0.4 + Math.random() * 0.6);
-    const y0 = g.top + t * (g.bottom - g.top);
     const n = document.createElement("span");
     n.className = "note"; n.setAttribute("aria-hidden", "true");
     n.textContent = GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
-    n.style.left = x0 + "px"; n.style.top = y0 + "px";
+    n.style.left = g.cx + (Math.random() * 2 - 1) * g.R * 1.15 + "px";
+    n.style.top = g.bottom + "px";
     n.style.color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    n.style.fontSize = (16 + Math.random() * 14) * (W / 320) + "px";
+    n.style.fontSize = (16 + Math.random() * 12) * (W / 320) + "px";
     stage.appendChild(n);
-    const dx = side * (40 + Math.random() * 70), dy = -(70 + Math.random() * 90), spin = side * (15 + Math.random() * 30);
+    const rise = -(g.h * (0.85 + Math.random() * 0.35));
+    const sway = (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 18);
     n.animate([
-      { transform: "translate(-50%,-50%) scale(.4) rotate(0deg)", opacity: 0 },
-      { transform: `translate(calc(-50% + ${dx * 0.3}px), calc(-50% + ${dy * 0.3}px)) scale(1) rotate(${spin * 0.4}deg)`, opacity: 1, offset: 0.25 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.1) rotate(${spin}deg)`, opacity: 0 }
-    ], { duration: 2600 + Math.random() * 1200, easing: "ease-out" }).onfinish = () => n.remove();
+      { transform: "translate(-50%,-50%) translate(0,0) scale(.6)", opacity: 0 },
+      { transform: `translate(-50%,-50%) translate(${sway}px,${rise * 0.25}px) scale(1)`, opacity: 1, offset: 0.2 },
+      { transform: `translate(-50%,-50%) translate(${-sway}px,${rise * 0.6}px) scale(1)`, opacity: 0.9, offset: 0.6 },
+      { transform: `translate(-50%,-50%) translate(${sway * 0.5}px,${rise}px) scale(1.1)`, opacity: 0 }
+    ], { duration: 3600 + Math.random() * 1400, easing: "linear" }).onfinish = () => n.remove();
   }
-  setInterval(note, 420);
+  setInterval(note, 450);
 })();
