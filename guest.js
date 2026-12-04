@@ -36,21 +36,38 @@ function jsonp(url) {
   return new Promise((resolve, reject) => {
     const cb = "itcb" + Date.now() + Math.floor(Math.random() * 1000);
     const s = document.createElement("script");
-    const t = setTimeout(() => { done(); reject(new Error("timeout")); }, 9000);
+    const t = setTimeout(() => { done(); reject(new Error("timeout")); }, 8000);
     function done() { clearTimeout(t); delete window[cb]; s.remove(); }
-    window[cb] = d => { done(); resolve(d.results || []); };
+    window[cb] = d => { done(); resolve(d || {}); };
     s.onerror = () => { done(); reject(new Error("net")); };
     s.src = url + "&callback=" + cb;
     document.body.appendChild(s);
   });
 }
-async function search(term) {
+// Catálogo 1: iTunes (Apple)
+async function searchItunes(term) {
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&country=${COUNTRY}&limit=25`;
   try {
-    const r = await fetch(url);
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+    const r = await fetch(url, { signal: ctl.signal }); clearTimeout(t);
     if (!r.ok) throw new Error(String(r.status));
     return (await r.json()).results || [];
-  } catch { return jsonp(url); }
+  } catch { return (await jsonp(url)).results || []; }
+}
+// Catálogo 2 (respaldo): Deezer, convertido al mismo formato
+async function searchDeezer(term) {
+  const d = await jsonp(`https://api.deezer.com/search?q=${encodeURIComponent(term)}&limit=25&output=jsonp`);
+  return (d.data || []).map(x => ({
+    kind: "song", trackId: x.id, trackName: x.title, artistName: (x.artist && x.artist.name) || "",
+    artworkUrl100: (x.album && (x.album.cover_medium || x.album.cover)) || "",
+    trackExplicitness: x.explicit_lyrics ? "explicit" : "", primaryGenreName: ""
+  }));
+}
+async function search(term) {
+  let list = [];
+  try { list = await searchItunes(term); } catch { /* sigue con el respaldo */ }
+  if (list.some(t => t.kind === "song")) return list;
+  return searchDeezer(term); // si también falla, lanza error y se muestra el aviso
 }
 const art = t => (t.artworkUrl100 || "").replace("100x100bb", "300x300bb");
 
