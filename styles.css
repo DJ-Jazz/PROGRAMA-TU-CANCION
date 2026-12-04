@@ -74,3 +74,8 @@ dialog label input{margin-top:4px}
 .tree-stage{position:relative;width:min(100%,340px);height:min(44vh,380px);margin:0 auto 6px}
 .tree-stage canvas{display:block}
 .note{position:absolute;pointer-events:none;font-weight:700;line-height:1;text-shadow:0 0 8px rgba(255,194,26,.6);will-change:transform,opacity}
+/* Recuadro de búsqueda más visible */
+.search input{border:2px solid #cfc6b4;background:#151412;min-height:48px}
+.search input::placeholder{color:#b3aa97}
+.search input:focus{border-color:var(--coral);outline:none;box-shadow:0 0 0 3px rgba(255,194,26,.3)}
+.search button{min-height:48px}
