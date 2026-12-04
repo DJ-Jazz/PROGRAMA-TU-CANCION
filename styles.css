@@ -79,3 +79,6 @@ dialog label input{margin-top:4px}
 .search input::placeholder{color:#b3aa97}
 .search input:focus{border-color:var(--coral);outline:none;box-shadow:0 0 0 3px rgba(255,194,26,.3)}
 .search button{min-height:48px}
+/* Botón Enviar al Jam (Spotify) */
+.acts .spbtn{background:#1db954;color:#06210f}
+.acts .spbtn.done{background:transparent;border:1px solid #1db954;color:#1db954}

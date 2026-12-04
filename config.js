@@ -24,3 +24,8 @@ export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos
 
 // 4) País del catálogo de búsqueda (CO = Colombia)
 export const COUNTRY = "CO";
+
+// 5) Spotify (opcional): Client ID de tu app en developer.spotify.com.
+//    Sirve para el botón "Enviar al Jam" del panel del DJ. Déjalo vacío ("") para ocultarlo.
+//    El Client ID no es una contraseña; NUNCA pegues aquí el "Client secret".
+export const SPOTIFY_CLIENT_ID = "704f2f53af504b3e99e337a3b83695c0";

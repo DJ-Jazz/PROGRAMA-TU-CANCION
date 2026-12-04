@@ -1,7 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME } from "./config.js";
+import { firebaseConfig, EVENT_NAME } from "./config.js?v=8";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=8";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -81,6 +82,10 @@ function render() {
     if (r.names && r.names.length) box.appendChild(el("div", "notes", "💬 " + r.names.slice(-3).join(" · ")));
     const acts = el("div", "acts");
     const cp = el("button", "ghost", "Copiar"); cp.type = "button"; cp.dataset.copy = `${r.title} ${r.artist}`; acts.appendChild(cp);
+    if (spEnabled() && (r.status === "pending" || r.status === "later")) {
+      const sp = el("button", "spbtn" + (r.jam ? " done" : ""), r.jam ? "✓ En el Jam" : "Enviar al Jam");
+      sp.type = "button"; sp.dataset.jam = r.id; acts.appendChild(sp);
+    }
     ACTS[r.status].forEach(([st, label], i) => {
       const b = el("button", i ? "ghost" : null, label); b.type = "button"; b.dataset.id = r.id; b.dataset.st = st; acts.appendChild(b);
     });
@@ -94,6 +99,7 @@ $("list").addEventListener("click", async e => {
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copiado ✓"; setTimeout(() => b.textContent = "Copiar", 1500); } catch {}
     return;
   }
+  if (b.dataset.jam) { sendToJam(b); return; }
   if (b.dataset.id) {
     b.disabled = true;
     try { await updateDoc(doc(db, "requests", b.dataset.id), { status: b.dataset.st }); }
@@ -122,6 +128,42 @@ $("confirm").addEventListener("close", async () => {
   }
   $("pmsg").className = "msg ok"; $("pmsg").textContent = "Lista borrada.";
 });
+
+// ---------- Spotify / Jam ----------
+const say = (t, ok) => { $("pmsg").className = "msg " + (ok ? "ok" : "err"); $("pmsg").textContent = t; };
+function spUI() {
+  $("spBtn").hidden = !spEnabled();
+  $("spBtn").textContent = spConnected() ? "Spotify ✓ (desconectar)" : "Conectar Spotify";
+}
+$("spBtn").addEventListener("click", () => {
+  if (spConnected()) { spDisconnect(); spUI(); say("Spotify desconectado de este navegador.", true); }
+  else spConnect();
+});
+spHandleRedirect().then(res => {
+  spUI();
+  if (res === "ok") say("Spotify conectado ✓ Abre Spotify, inicia tu Jam y pon a sonar algo antes de enviar canciones.", true);
+  if (res === "error") say("No se pudo conectar Spotify. Intenta de nuevo.");
+});
+
+async function sendToJam(b) {
+  if (!spConnected()) { say("Primero toca «Conectar Spotify» arriba."); return; }
+  const r = all.find(x => x.id === b.dataset.jam); if (!r) return;
+  b.disabled = true; const prev = b.textContent; b.textContent = "Enviando…";
+  try {
+    const t = await spQueue(r.title, r.artist);
+    await updateDoc(doc(db, "requests", r.id), { jam: true }).catch(() => {});
+    say(`✓ En el Jam: ${t.name} – ${t.artist}`, true);
+  } catch (e) {
+    b.disabled = false; b.textContent = prev;
+    const msg = {
+      login: "Tu sesión de Spotify venció. Toca «Conectar Spotify» de nuevo.",
+      nodevice: "Spotify no está sonando. Abre Spotify, inicia el Jam y pon a sonar una canción; luego vuelve a enviar.",
+      premium: "Spotify no permitió agregarla (se requiere Premium y que tu cuenta sea la anfitriona del Jam).",
+      notfound: `No encontré «${r.title}» en Spotify. Búscala a mano con «Copiar».`
+    }[e.code] || "No se pudo enviar a Spotify. Revisa la conexión e intenta de nuevo.";
+    say(msg); spUI();
+  }
+}
 
 // ---------- QR ----------
 let qrMade = false;
