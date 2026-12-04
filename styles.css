@@ -70,4 +70,7 @@ dialog label input{margin-top:4px}
 .gold{color:var(--coral)}
 .foot{text-align:center;padding:10px 0 30px}
 .foot a{color:var(--mute);text-decoration:none;font-size:14px}
-.foot a:hover{color:var(--coral)}
+.foot a:hover{color:var(--coral)}/* Árbol de Navidad animado */
+.tree-stage{position:relative;width:min(100%,340px);height:min(44vh,380px);margin:0 auto 6px}
+.tree-stage canvas{display:block}
+.note{position:absolute;pointer-events:none;font-weight:700;line-height:1;text-shadow:0 0 8px rgba(255,194,26,.6);will-change:transform,opacity}
