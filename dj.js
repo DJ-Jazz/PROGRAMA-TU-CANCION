@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME } from "./config.js?v=10";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=10";
+import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=12";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=12";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -11,6 +11,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 let all = [], tab = "pending", seen = null, unsub = [], tick = null;
+let photos = [], reelIds = [], ptab = "pending";
+const pdata = new Map(); // id -> data URL ya descargada
 const guestUrl = new URL("./", location.href).href;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -42,6 +44,11 @@ onAuthStateChanged(auth, u => {
     $("pmsg").textContent = err.code === "permission-denied" ? "Esta cuenta no tiene permiso de DJ. Revisa el UID en las reglas de Firestore." : "Sin conexión con la lista. Revisa el internet.";
   }));
   unsub.push(onSnapshot(doc(db, "settings", "main"), s => { $("openSw").checked = !s.exists() || s.data().open !== false; }, () => {}));
+  unsub.push(onSnapshot(collection(db, "photos"), snap => {
+    photos = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at?.toMillis() || 0) - (b.at?.toMillis() || 0));
+    renderPhotos();
+  }, () => { $("phPmsg").className = "msg err"; $("phPmsg").textContent = "No se pudieron leer las fotos. ¿Publicaste las reglas nuevas de Firestore?"; }));
+  unsub.push(onSnapshot(doc(db, "settings", "reels"), s => { reelIds = (s.exists() && s.data().ids) || []; renderPhotos(); }, () => {}));
   tick = setInterval(render, 30000);
 });
 
@@ -166,6 +173,72 @@ async function sendToJam(b) {
     say(msg + (e.diag ? ` [detalle: ${e.diag}]` : "")); spUI();
   }
 }
+
+// ---------- Fotos ----------
+document.querySelectorAll(".view button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".view button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("songsView").hidden = b.dataset.view !== "songs"; $("photosView").hidden = b.dataset.view !== "photos";
+  renderPhotos();
+}));
+document.querySelectorAll("[data-ptab]").forEach(b => b.addEventListener("click", () => {
+  ptab = b.dataset.ptab;
+  document.querySelectorAll("[data-ptab]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  renderPhotos();
+}));
+
+function renderPhotos() {
+  const c = { pending: 0, approved: 0, rejected: 0 };
+  photos.forEach(p => c[p.status] = (c[p.status] || 0) + 1);
+  Object.keys(c).forEach(k => $("np-" + k).textContent = c[k]);
+  $("n-ph").textContent = c.pending;
+  const n = Math.floor(reelIds.length / REEL_SIZE), left = REEL_SIZE - (reelIds.length % REEL_SIZE);
+  $("reelInfo").textContent = `🎬 Reels listos: ${n} · Faltan ${left} foto${left === 1 ? "" : "s"} para el Reel #${n + 1}`;
+  if ($("photosView").hidden) return;
+
+  let rows = photos.filter(p => p.status === ptab);
+  if (ptab === "approved") { const pos = new Map(reelIds.map((id, i) => [id, i])); rows.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9)); }
+  const ul = $("pgrid"); ul.replaceChildren();
+  if (!rows.length) { ul.appendChild(el("li", "empty", ptab === "pending" ? "No hay fotos por aprobar." : "Nada por aquí.")); return; }
+  rows.forEach(p => {
+    const li = el("li", "pcard");
+    const img = el("img"); img.alt = "Foto de un invitado"; img.loading = "lazy";
+    if (pdata.has(p.id)) img.src = pdata.get(p.id);
+    else getDoc(doc(db, "photoData", p.id)).then(s => { if (s.exists()) { pdata.set(p.id, s.data().data); img.src = s.data().data; } }).catch(() => {});
+    li.appendChild(img);
+    if (ptab === "approved") { const i = reelIds.indexOf(p.id); if (i >= 0) li.appendChild(el("div", "meta", ` Reel #${Math.floor(i / REEL_SIZE) + 1}`)); }
+    const pa = el("div", "pa");
+    const btns = { pending: [["approve", "✓ Aprobar"], ["reject", "Descartar"]], approved: [["unapprove", "Quitar"]], rejected: [["approve", "Aprobar"]] }[ptab];
+    btns.forEach(([act, label], i) => { const b = el("button", i ? "ghost" : null, label); b.type = "button"; b.dataset.pid = p.id; b.dataset.act = act; pa.appendChild(b); });
+    li.appendChild(pa); ul.appendChild(li);
+  });
+}
+
+$("pgrid").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-pid]"); if (!b) return;
+  const id = b.dataset.pid, ref = doc(db, "photos", id), reels = doc(db, "settings", "reels");
+  b.disabled = true;
+  try {
+    const batch = writeBatch(db);
+    if (b.dataset.act === "approve") {
+      batch.update(ref, { status: "approved", approvedAt: serverTimestamp() });
+      batch.set(reels, { ids: arrayUnion(id) }, { merge: true });
+    } else {
+      batch.update(ref, { status: "rejected" });
+      batch.set(reels, { ids: arrayRemove(id) }, { merge: true });
+    }
+    await batch.commit();
+  } catch { b.disabled = false; $("phPmsg").className = "msg err"; $("phPmsg").textContent = "No se pudo actualizar la foto. Revisa la conexión."; }
+});
+
+$("clearPh").addEventListener("click", async () => {
+  if (!confirm("¿Borrar TODAS las fotos y reels? No se puede deshacer. Úsalo para limpiar las pruebas antes del evento.")) return;
+  const [a, d] = await Promise.all([getDocs(collection(db, "photos")), getDocs(collection(db, "photoData"))]);
+  const refs = [...a.docs, ...d.docs].map(x => x.ref);
+  for (let i = 0; i < refs.length; i += 400) { const batch = writeBatch(db); refs.slice(i, i + 400).forEach(r => batch.delete(r)); await batch.commit(); }
+  await setDoc(doc(db, "settings", "reels"), { ids: [] });
+  pdata.clear();
+  $("phPmsg").className = "msg ok"; $("phPmsg").textContent = "Fotos borradas.";
+});
 
 // ---------- QR ----------
 let qrMade = false;

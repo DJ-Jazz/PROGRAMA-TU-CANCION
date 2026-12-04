@@ -82,3 +82,28 @@ dialog label input{margin-top:4px}
 /* Botón Enviar al Jam (Spotify) */
 .acts .spbtn{background:#1db954;color:#06210f}
 .acts .spbtn.done{background:transparent;border:1px solid #1db954;color:#1db954}
+/* Fotos y reels */
+.photos{margin-top:34px;padding:22px 18px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:center}
+.photos h2{font-size:24px;font-weight:800}
+.phsub{color:var(--mute);margin:8px auto 16px;max-width:40ch}
+.upbtn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border-radius:999px;background:var(--coral);color:var(--on);font-weight:800;cursor:pointer}
+.upbtn:focus-within{outline:3px solid var(--pink);outline-offset:2px}
+.phprog{color:var(--ink);margin:6px 0 10px;font-size:15px}
+.reels{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.reel{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#121110;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px}
+.reel .rn{font-weight:700}
+.reel button{min-height:40px;font-size:14px}
+.fine{font-size:12px;color:var(--mute);margin:10px 0 0}
+.reeldlg video{display:block;width:100%;max-height:60vh;border-radius:12px;background:#000;margin:8px 0}
+.bar2{height:8px;border-radius:99px;background:#2a2620;overflow:hidden;margin:6px 0 4px}
+.bar2 i{display:block;height:100%;width:0;background:var(--coral);transition:width .2s}
+.dlbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:transparent;border:1px solid var(--coral);color:var(--coral);font-weight:700;text-decoration:none}
+/* Panel DJ: fotos */
+.view{display:flex;gap:6px;margin-bottom:14px}
+.view button{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.view button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:var(--on)}
+.pgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.pcard img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#24211b;display:block}
+.pcard .pa{display:flex;gap:6px;padding:8px}
+.pcard .pa button{flex:1;min-height:38px;padding:0 8px;font-size:13px}

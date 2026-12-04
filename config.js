@@ -25,6 +25,11 @@ export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos
 // 4) País del catálogo de búsqueda (CO = Colombia)
 export const COUNTRY = "CO";
 
+// Reels de fotos: cuántas fotos aprobadas forman un reel, y texto bajo el título
+export const REEL_SIZE = 5;
+export const REEL_SUBTITLE = "Cali · Diciembre 2026";
+export const PHOTO_LIMIT = { max: 8, minutes: 10 };   // fotos por celular cada 10 minutos
+
 // 5) Spotify (opcional): Client ID de tu app en developer.spotify.com.
 //    Sirve para el botón "Enviar al Jam" del panel del DJ. Déjalo vacío ("") para ocultarlo.
 //    El Client ID no es una contraseña; NUNCA pegues aquí el "Client secret".

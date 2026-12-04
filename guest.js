@@ -1,7 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER } from "./config.js?v=10";
+import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT } from "./config.js?v=12";
+import { makeReel, reelSupported } from "./reel.js?v=12";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -186,3 +187,106 @@ $("dlg").addEventListener("close", async () => {
     say("¡Listo! Tu pedido le llegó al DJ 🎉 Ahora a disfrutar la fiesta 💃🕺", "ok");
   } catch { say("No se pudo agregar. Intenta de nuevo en un momento.", "err"); }
 });
+
+// =================== FOTOS Y REELS ===================
+const phSay = (t, k = "") => { $("phmsg").textContent = t; $("phmsg").className = "msg " + k; };
+const PK = "ptc-ptimes";
+const ptimes = () => { try { return JSON.parse(localStorage.getItem(PK) || "[]").filter(x => Date.now() - x < PHOTO_LIMIT.minutes * 60000); } catch { return []; } };
+
+// Reduce la foto en el celular antes de subirla (máx. 1280 px, JPEG) para que quepa y suba rápido
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const s = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, w, h);
+    let q = 0.82, data = c.toDataURL("image/jpeg", q);
+    while (data.length > 900000 && q > 0.4) { q -= 0.12; data = c.toDataURL("image/jpeg", q); }
+    if (data.length > 900000) throw new Error("big");
+    return { data, w, h };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+$("pf").addEventListener("change", async e => {
+  const files = [...e.target.files].filter(f => f.type.startsWith("image/")); e.target.value = "";
+  if (!files.length) return;
+  if (!uid) return phSay("Aún conectando… intenta en unos segundos.", "err");
+  const ts = ptimes(), room = PHOTO_LIMIT.max - ts.length;
+  if (room <= 0) {
+    const wait = Math.ceil((PHOTO_LIMIT.minutes * 60000 - (Date.now() - ts[0])) / 60000);
+    return phSay(`Ya subiste ${PHOTO_LIMIT.max} fotos. Podrás subir más en ${wait} min. 😉`, "err");
+  }
+  const list = files.slice(0, room);
+  let ok = 0;
+  for (let i = 0; i < list.length; i++) {
+    phSay(`Subiendo foto ${i + 1} de ${list.length}…`);
+    try {
+      const { data, w, h } = await shrink(list[i]);
+      const ref = doc(collection(db, "photos"));
+      const b = writeBatch(db);
+      b.set(ref, { uid, status: "pending", at: serverTimestamp(), w, h });
+      b.set(doc(db, "photoData", ref.id), { uid, data });
+      await b.commit();
+      ts.push(Date.now()); localStorage.setItem(PK, JSON.stringify(ts)); ok++;
+    } catch { /* sigue con la siguiente */ }
+  }
+  if (!ok) return phSay("No se pudo subir la foto. Revisa tu conexión e intenta de nuevo.", "err");
+  const extra = files.length > list.length ? ` (solo ${list.length} por ahora: máximo ${PHOTO_LIMIT.max} cada ${PHOTO_LIMIT.minutes} min)` : "";
+  phSay(`¡Listo! ${ok === 1 ? "Tu foto le llegó" : ok + " fotos le llegaron"} al DJ 📸 Cuando las apruebe entran a los reels.${extra}`, "ok");
+});
+
+// Lista de reels: el DJ guarda en settings/reels el orden de las fotos aprobadas
+let approved = [];
+function renderReels() {
+  const n = Math.floor(approved.length / REEL_SIZE), left = REEL_SIZE - (approved.length % REEL_SIZE);
+  $("phprog").textContent = `Faltan ${left} foto${left === 1 ? "" : "s"} para el Reel ${n + 1}`;
+  const ul = $("reels"); ul.replaceChildren();
+  for (let k = n; k >= 1; k--) {
+    const li = el("li", "reel");
+    li.append(el("span", "rn", `🎬 Reel ${k}`));
+    const b = el("button", null, "Ver y compartir"); b.type = "button"; b.dataset.reel = k;
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+onSnapshot(doc(db, "settings", "reels"), s => { approved = (s.exists() && s.data().ids) || []; renderReels(); }, () => {});
+renderReels();
+
+let reelFile = null;
+$("reels").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-reel]"); if (!b) return;
+  const k = +b.dataset.reel;
+  if (!reelSupported()) return phSay("Tu navegador no puede crear videos. Prueba desde Chrome o Safari actualizados.", "err");
+  const ids = approved.slice((k - 1) * REEL_SIZE, k * REEL_SIZE);
+  $("reelTitle").textContent = `Reel ${k}`;
+  $("reelState").textContent = "Cargando las fotos…";
+  $("reelBar").style.width = "0%"; $("reelVid").hidden = true; $("reelDown").hidden = true; $("reelShare").hidden = true;
+  $("reelDlg").showModal();
+  try {
+    const snaps = await Promise.all(ids.map(id => getDoc(doc(db, "photoData", id))));
+    const srcs = snaps.filter(s => s.exists()).map(s => s.data().data);
+    if (!srcs.length) throw new Error("empty");
+    $("reelState").textContent = "Armando tu reel… deja la pantalla encendida 🎬";
+    const { blob, ext } = await makeReel(srcs, {
+      title: EVENT_NAME, subtitle: REEL_SUBTITLE, reelNo: k, handle: "@" + (IG || "dj"),
+      onProgress: p => { $("reelBar").style.width = Math.round(p * 100) + "%"; }
+    });
+    const url = URL.createObjectURL(blob);
+    reelFile = new File([blob], `reel-${k}-fiesta.${ext}`, { type: blob.type });
+    $("reelVid").src = url; $("reelVid").hidden = false; $("reelVid").play().catch(() => {});
+    $("reelDown").href = url; $("reelDown").download = reelFile.name; $("reelDown").hidden = false;
+    $("reelShare").hidden = !(navigator.canShare && navigator.canShare({ files: [reelFile] }));
+    $("reelBar").style.width = "100%";
+    $("reelState").textContent = ext === "mp4"
+      ? "¡Listo! Compártelo en tu historia y agrégale música desde Instagram 🎶"
+      : "¡Listo! Descárgalo y súbelo a tu historia. (Si Instagram no lo acepta, ábrelo desde Chrome o Safari actualizados.)";
+  } catch {
+    $("reelState").textContent = "No se pudo armar el reel. Revisa tu conexión e intenta de nuevo.";
+  }
+});
+$("reelShare").addEventListener("click", async () => {
+  if (!reelFile) return;
+  try { await navigator.share({ files: [reelFile], title: "Fiesta de fin de año", text: "@" + (IG || "") }); } catch {}
+});
+$("reelDlg").addEventListener("close", () => { const v = $("reelVid"); v.pause(); if (v.src) URL.revokeObjectURL(v.src); v.removeAttribute("src"); reelFile = null; });
