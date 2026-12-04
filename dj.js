@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME } from "./config.js?v=8";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=8";
+import { firebaseConfig, EVENT_NAME } from "./config.js?v=9";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=9";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -160,7 +160,9 @@ async function sendToJam(b) {
       nodevice: "Spotify no está sonando. Abre Spotify, inicia el Jam y pon a sonar una canción; luego vuelve a enviar.",
       premium: "Spotify no permitió agregarla (se requiere Premium y que tu cuenta sea la anfitriona del Jam).",
       notfound: `No encontré «${r.title}» en Spotify. Búscala a mano con «Copiar».`
-    }[e.code] || "No se pudo enviar a Spotify. Revisa la conexión e intenta de nuevo.";
+    }[e.code] || (e.code === "search"
+      ? `Spotify rechazó la búsqueda (código ${e.status}). Mándale una captura de este mensaje a quien te ayuda con la app.`
+      : "No se pudo enviar a Spotify. Revisa la conexión e intenta de nuevo.");
     say(msg); spUI();
   }
 }
