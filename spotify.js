@@ -1,6 +1,6 @@
 // Conexión con Spotify (solo para el panel del DJ).
 // Usa el flujo PKCE: no necesita contraseña ni "client secret"; solo el Client ID de tu app de Spotify.
-import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=9";
+import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=10";
 
 const K = "ptc-sp";                       // tokens guardados en este navegador
 const KV = "ptc-sp-verifier";
@@ -71,18 +71,26 @@ const clean = s => String(s || "").replace(/\s*[\(\[].*?[\)\]]/g, "").split(" - 
 // Busca la canción en Spotify y la agrega a la cola (la del Jam si tu cuenta es la anfitriona).
 export async function spQueue(title, artist) {
   const tries = [`track:${clean(title)} artist:${clean(artist).split(/,|&| y | feat/i)[0]}`, `${clean(title)} ${clean(artist)}`];
-  let track = null, lastErr = 0;
+  let track = null, lastErr = 0; const diag = [];
   for (const q of tries) {
     for (const mk of [`&market=${COUNTRY}`, ""]) {
       const r = await api(`/search?type=track&limit=5${mk}&q=${encodeURIComponent(q)}`);
-      if (!r.ok) { lastErr = r.status; continue; }
-      track = ((await r.json()).tracks?.items || []).find(t => t && t.uri);
-      if (track) break;
+      if (!r.ok) {
+        lastErr = r.status;
+        let why = ""; try { why = (await r.json()).error?.message || ""; } catch {}
+        diag.push(`${r.status}${why ? " " + why : ""}`); continue;
+      }
+      const d = await r.json();
+      const items = (d.tracks?.items || []).filter(Boolean);
+      diag.push(`${r.status}/${items.length}`);
+      track = items.find(t => t.uri || t.id);
+      if (track) { if (!track.uri) track.uri = "spotify:track:" + track.id; break; }
     }
     if (track) break;
   }
-  if (!track && lastErr) throw Object.assign(new Error("search"), { code: "search", status: lastErr });
-  if (!track) throw Object.assign(new Error("notfound"), { code: "notfound" });
+  console.log("Spotify búsqueda:", tries, diag);
+  if (!track && lastErr) throw Object.assign(new Error("search"), { code: "search", status: lastErr, diag: diag.join(", ") });
+  if (!track) throw Object.assign(new Error("notfound"), { code: "notfound", diag: diag.join(", ") });
   const r = await api(`/me/player/queue?uri=${encodeURIComponent(track.uri)}`, { method: "POST" });
   if (r.status === 404) throw Object.assign(new Error("nodevice"), { code: "nodevice" });
   if (r.status === 403) throw Object.assign(new Error("premium"), { code: "premium" });

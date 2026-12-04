@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME } from "./config.js?v=9";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=9";
+import { firebaseConfig, EVENT_NAME } from "./config.js?v=10";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=10";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -163,7 +163,7 @@ async function sendToJam(b) {
     }[e.code] || (e.code === "search"
       ? `Spotify rechazó la búsqueda (código ${e.status}). Mándale una captura de este mensaje a quien te ayuda con la app.`
       : "No se pudo enviar a Spotify. Revisa la conexión e intenta de nuevo.");
-    say(msg); spUI();
+    say(msg + (e.diag ? ` [detalle: ${e.diag}]` : "")); spUI();
   }
 }
 
