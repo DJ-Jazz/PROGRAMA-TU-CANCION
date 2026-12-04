@@ -121,6 +121,7 @@ if (igOn) {
   $("igName").textContent = "@" + IG;
   $("igLink").href = "https://www.instagram.com/" + encodeURIComponent(IG) + "/";
   $("igLink").addEventListener("click", () => { setTimeout(() => { $("igOk").disabled = false; }, 1500); });
+  $("ig").addEventListener("cancel", e => e.preventDefault()); // no se puede cerrar con Esc / atrás: debe pasar por Instagram
   $("ig").addEventListener("close", () => {
     if ($("ig").returnValue !== "ok") return;
     try { localStorage.setItem(IGK, "1"); } catch {}
