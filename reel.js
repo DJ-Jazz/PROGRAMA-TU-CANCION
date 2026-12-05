@@ -88,10 +88,11 @@ export async function makeReel(srcs, { title = "Fiesta de fin de año", subtitle
     ctx.lineWidth = 10; ctx.strokeStyle = GOLD; rr(ctx, x, y, w, h, r); ctx.stroke();
 
     // pie
-    ctx.font = "800 64px Archivo, 'Segoe UI', sans-serif";
-    const a1 = "Programa tu ", a2 = "Canción", w1 = ctx.measureText(a1).width, w2 = ctx.measureText(a2).width, sx = W / 2 - (w1 + w2) / 2;
-    ctx.textAlign = "left"; ctx.fillStyle = CREAM; ctx.fillText(a1, sx, 1680); ctx.fillStyle = GOLD; ctx.fillText(a2, sx + w1, 1680);
-    ctx.textAlign = "center"; ctx.fillStyle = MUTE; ctx.font = "600 42px Archivo, 'Segoe UI', sans-serif"; ctx.fillText(handle, W / 2, 1770);
+    ctx.font = "800 92px Archivo, 'Segoe UI', sans-serif";
+    const a1 = "FELIZ AÑO ", a2 = "2027", w1 = ctx.measureText(a1).width, w2 = ctx.measureText(a2).width, sx = W / 2 - (w1 + w2) / 2;
+    ctx.textAlign = "left"; ctx.shadowColor = "rgba(255,194,26,.55)"; ctx.shadowBlur = 24;
+    ctx.fillStyle = CREAM; ctx.fillText(a1, sx, 1730); ctx.fillStyle = GOLD; ctx.fillText(a2, sx + w1, 1730);
+    ctx.shadowBlur = 0; ctx.textAlign = "center";
   }
 
   frame(0);

@@ -1,4 +1,4 @@
-// ==== CONFIGURACIÓN DE LA APP "PROGRAMA TU CANCIÓN" ====
+// ==== CONFIGURACIÓN DE LA APP "PROGRAMA TU MUSICA" ====
 // 1) Pega aquí los datos de tu proyecto de Firebase
 //    (Consola de Firebase → Configuración del proyecto → Tus apps → SDK setup → Config).
 //    Estos datos NO son contraseñas: identifican tu proyecto. La seguridad la dan las reglas.
