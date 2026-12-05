@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT } from "./config.js?v=15";
-import { makeReel, reelSupported } from "./reel.js?v=15";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO } from "./config.js?v=17";
+import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=17";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -253,40 +253,85 @@ function renderReels() {
 onSnapshot(doc(db, "settings", "reels"), s => { approved = (s.exists() && s.data().ids) || []; renderReels(); }, () => {});
 renderReels();
 
-let reelFile = null;
+// Ver un reel: primero se elige el estilo (con miniaturas hechas con la primera foto), luego se arma el video
+let reelFile = null, reelK = 0, reelSrcs = [], reelBusy = false, thumbs = {};
+const reelOpts = id => ({
+  template: id, title: EVENT_NAME, subtitle: REEL_SUBTITLE, reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
+  audio: (REEL_AUDIO || {})[id]
+});
+function resetReelView() {
+  const v = $("reelVid"); v.pause(); if (v.src) URL.revokeObjectURL(v.src); v.removeAttribute("src"); v.hidden = true;
+  $("reelDown").hidden = true; $("reelShare").hidden = true; $("reelAgain").hidden = true; reelFile = null;
+}
+function showPicker() {
+  resetReelView();
+  $("reelBar").parentElement.hidden = true;
+  $("reelState").textContent = "Elige el estilo de tu reel 👇";
+  const box = $("tplPick"); box.replaceChildren(); box.hidden = false;
+  const order = [...TEMPLATES].sort((a, b) => (b.id === REEL_TEMPLATE) - (a.id === REEL_TEMPLATE));
+  for (const t of order) {
+    const b = el("button"); b.type = "button"; b.dataset.tpl = t.id;
+    const img = el("img", "th"); img.alt = ""; img.style.background = `linear-gradient(160deg, ${t.colors.bg2}, ${t.colors.bg} 60%, ${t.colors.accent})`;
+    if (thumbs[reelK + t.id]) img.src = thumbs[reelK + t.id];
+    b.append(img, el("span", "tn", `${t.emoji} ${t.name}`), el("span", "tt", t.tag));
+    box.appendChild(b);
+  }
+  // miniaturas reales, una a la vez para no trabar el celular
+  (async () => {
+    for (const t of order) {
+      if (thumbs[reelK + t.id] || !$("reelDlg").open || box.hidden) continue;
+      try {
+        thumbs[reelK + t.id] = await previewReel(reelSrcs, reelOpts(t.id));
+        const img = box.querySelector(`button[data-tpl="${t.id}"] img`); if (img) img.src = thumbs[reelK + t.id];
+      } catch { /* se queda el degradado */ }
+    }
+  })();
+}
+async function buildChosenReel(id) {
+  if (reelBusy) return; reelBusy = true;
+  const t = TEMPLATES.find(x => x.id === id);
+  $("tplPick").hidden = true; $("reelBar").parentElement.hidden = false; $("reelBar").style.width = "0%";
+  $("reelState").textContent = `Armando tu reel ${t ? t.emoji + " " + t.name : ""}… deja la pantalla encendida 🎬`;
+  try {
+    const { blob, ext } = await makeReel(reelSrcs, { ...reelOpts(id), onProgress: p => { $("reelBar").style.width = Math.round(p * 100) + "%"; } });
+    const url = URL.createObjectURL(blob);
+    reelFile = new File([blob], `reel-${reelK}-${id}.${ext}`, { type: blob.type });
+    $("reelVid").src = url; $("reelVid").hidden = false; $("reelVid").play().catch(() => {});
+    $("reelDown").href = url; $("reelDown").download = reelFile.name; $("reelDown").hidden = false;
+    $("reelShare").hidden = !(navigator.canShare && navigator.canShare({ files: [reelFile] }));
+    $("reelAgain").hidden = false;
+    $("reelBar").style.width = "100%";
+    $("reelState").textContent = ext === "mp4"
+      ? ((REEL_AUDIO || {})[id] ? "¡Listo! Compártelo en tu historia 🎶" : "¡Listo! Compártelo en tu historia y agrégale música desde Instagram 🎶")
+      : "¡Listo! Descárgalo y súbelo a tu historia. (Si Instagram no lo acepta, ábrelo desde Chrome o Safari actualizados.)";
+  } catch {
+    $("reelState").textContent = "No se pudo armar el reel. Intenta de nuevo o prueba otro estilo.";
+    $("reelAgain").hidden = false;
+  } finally { reelBusy = false; }
+}
 $("reels").addEventListener("click", async e => {
   const b = e.target.closest("button[data-reel]"); if (!b) return;
   const k = +b.dataset.reel;
   if (!reelSupported()) return phSay("Tu navegador no puede crear videos. Prueba desde Chrome o Safari actualizados.", "err");
   const ids = approved.slice((k - 1) * REEL_SIZE, k * REEL_SIZE);
+  reelK = k; reelSrcs = [];
   $("reelTitle").textContent = `Reel ${k}`;
   $("reelState").textContent = "Cargando las fotos…";
-  $("reelBar").style.width = "0%"; $("reelVid").hidden = true; $("reelDown").hidden = true; $("reelShare").hidden = true;
+  resetReelView(); $("tplPick").hidden = true; $("reelBar").parentElement.hidden = false; $("reelBar").style.width = "0%";
   $("reelDlg").showModal();
   try {
     const snaps = await Promise.all(ids.map(id => getDoc(doc(db, "photoData", id))));
-    const srcs = snaps.filter(s => s.exists()).map(s => s.data().data);
-    if (!srcs.length) throw new Error("empty");
-    $("reelState").textContent = "Armando tu reel… deja la pantalla encendida 🎬";
-    const { blob, ext } = await makeReel(srcs, {
-      title: EVENT_NAME, subtitle: REEL_SUBTITLE, reelNo: k, handle: "@" + (IG || "dj"),
-      onProgress: p => { $("reelBar").style.width = Math.round(p * 100) + "%"; }
-    });
-    const url = URL.createObjectURL(blob);
-    reelFile = new File([blob], `reel-${k}-fiesta.${ext}`, { type: blob.type });
-    $("reelVid").src = url; $("reelVid").hidden = false; $("reelVid").play().catch(() => {});
-    $("reelDown").href = url; $("reelDown").download = reelFile.name; $("reelDown").hidden = false;
-    $("reelShare").hidden = !(navigator.canShare && navigator.canShare({ files: [reelFile] }));
-    $("reelBar").style.width = "100%";
-    $("reelState").textContent = ext === "mp4"
-      ? "¡Listo! Compártelo en tu historia y agrégale música desde Instagram 🎶"
-      : "¡Listo! Descárgalo y súbelo a tu historia. (Si Instagram no lo acepta, ábrelo desde Chrome o Safari actualizados.)";
+    reelSrcs = snaps.filter(s => s.exists()).map(s => s.data().data);
+    if (!reelSrcs.length) throw new Error("empty");
+    showPicker();
   } catch {
-    $("reelState").textContent = "No se pudo armar el reel. Revisa tu conexión e intenta de nuevo.";
+    $("reelState").textContent = "No se pudieron cargar las fotos. Revisa tu conexión e intenta de nuevo.";
   }
 });
+$("tplPick").addEventListener("click", e => { const b = e.target.closest("button[data-tpl]"); if (b) buildChosenReel(b.dataset.tpl); });
+$("reelAgain").addEventListener("click", () => { if (!reelBusy && reelSrcs.length) showPicker(); });
 $("reelShare").addEventListener("click", async () => {
   if (!reelFile) return;
-  try { await navigator.share({ files: [reelFile], title: EVENT_NAME, text: "@" + (IG || "") }); } catch {}
+  try { await navigator.share({ files: [reelFile], title: EVENT_NAME }); } catch {}
 });
-$("reelDlg").addEventListener("close", () => { const v = $("reelVid"); v.pause(); if (v.src) URL.revokeObjectURL(v.src); v.removeAttribute("src"); reelFile = null; });
+$("reelDlg").addEventListener("close", () => { resetReelView(); $("tplPick").hidden = true; reelSrcs = []; });
