@@ -56,8 +56,15 @@ export async function makeReel(srcs, { title = "Fiesta de fin de año", subtitle
     // encabezado
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#ffd84a"; ctx.shadowColor = "rgba(255,210,60,.8)"; ctx.shadowBlur = 30; star(ctx, W / 2, 130, 44); ctx.shadowBlur = 0;
-    ctx.fillStyle = GOLD; ctx.font = "800 46px Archivo, 'Segoe UI', sans-serif";
-    ctx.fillText(title.toUpperCase().split("").join(String.fromCharCode(8202)), W / 2, 250);
+    // título del evento: se reduce el tamaño si no cabe en el ancho (máx. 2 líneas)
+    const tt = title.toUpperCase().split("").join(String.fromCharCode(8202));
+    let fs2 = 46; ctx.font = `800 ${fs2}px Archivo, 'Segoe UI', sans-serif`;
+    while (ctx.measureText(tt).width > W - 120 && fs2 > 30) { fs2 -= 2; ctx.font = `800 ${fs2}px Archivo, 'Segoe UI', sans-serif`; }
+    ctx.fillStyle = GOLD;
+    if (ctx.measureText(tt).width <= W - 120) ctx.fillText(tt, W / 2, 250);
+    else { const p = title.split(" - "), a = (p.length > 1 ? p[0] : title).toUpperCase().split("").join(String.fromCharCode(8202)), b = p.length > 1 ? p.slice(1).join(" - ").toUpperCase().split("").join(String.fromCharCode(8202)) : "";
+      while (ctx.measureText(a).width > W - 120 && fs2 > 24) { fs2 -= 2; ctx.font = `800 ${fs2}px Archivo, 'Segoe UI', sans-serif`; }
+      ctx.fillText(a, W / 2, b ? 228 : 250); if (b) ctx.fillText(b, W / 2, 228 + fs2 + 8); }
     if (subtitle) { ctx.fillStyle = CREAM; ctx.font = "600 44px Archivo, 'Segoe UI', sans-serif"; ctx.fillText(subtitle, W / 2, 322); }
 
     // marco dorado

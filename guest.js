@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT } from "./config.js?v=14";
-import { makeReel, reelSupported } from "./reel.js?v=14";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT } from "./config.js?v=15";
+import { makeReel, reelSupported } from "./reel.js?v=15";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -287,6 +287,6 @@ $("reels").addEventListener("click", async e => {
 });
 $("reelShare").addEventListener("click", async () => {
   if (!reelFile) return;
-  try { await navigator.share({ files: [reelFile], title: "Fiesta de fin de año", text: "@" + (IG || "") }); } catch {}
+  try { await navigator.share({ files: [reelFile], title: EVENT_NAME, text: "@" + (IG || "") }); } catch {}
 });
 $("reelDlg").addEventListener("close", () => { const v = $("reelVid"); v.pause(); if (v.src) URL.revokeObjectURL(v.src); v.removeAttribute("src"); reelFile = null; });
