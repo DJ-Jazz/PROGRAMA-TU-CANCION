@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO } from "./config.js?v=17";
-import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=17";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=20";
+import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=20";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -251,12 +251,15 @@ function renderReels() {
   }
 }
 onSnapshot(doc(db, "settings", "reels"), s => { approved = (s.exists() && s.data().ids) || []; renderReels(); }, () => {});
-renderReels();
+$("phprog").textContent = "Cargando reels…"; // hasta que lleguen los datos (evita mostrar un conteo falso)
 
 // Ver un reel: primero se elige el estilo (con miniaturas hechas con la primera foto), luego se arma el video
 let reelFile = null, reelK = 0, reelSrcs = [], reelBusy = false, thumbs = {};
+// Mensaje del reel N (config.js → REEL_MESSAGES), repartido entre las fotos con la barra |
+const reelCaptions = k => { const m = (REEL_MESSAGES || [])[(k - 1) % Math.max(1, (REEL_MESSAGES || []).length)]; return m ? m.split("|").map(t => t.trim()).filter(Boolean) : null; };
 const reelOpts = id => ({
   template: id, title: EVENT_NAME, subtitle: REEL_SUBTITLE, reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
+  captions: reelCaptions(reelK),
   audio: (REEL_AUDIO || {})[id]
 });
 function resetReelView() {

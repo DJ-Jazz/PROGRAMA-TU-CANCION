@@ -32,6 +32,15 @@ export const PHOTO_LIMIT = { max: 8, minutes: 10 };   // fotos por celular cada 
 
 // Estilo de reel que aparece primero en el selector: "gala", "club", "tropical" o "recuerdos"
 export const REEL_TEMPLATE = "gala";
+
+// Mensajes de los reels: el Reel 1 usa el mensaje 1, el Reel 2 el mensaje 2, y así en ciclo.
+// Cada mensaje se reparte entre las fotos: la barra | separa lo que aparece con cada foto (8 partes = 8 fotos).
+export const REEL_MESSAGES = [
+  "Se va el 2026 | y nos deja | los mejores recuerdos | juntos. | ¡Que el 2027 | venga cargado de alegría, | unión y nuevos momentos | para celebrar!",
+  "¡Modo diciembre | activado! | Despidiendo el 2026 | con la mejor energía | y listos | para todo lo bueno | que trae | el nuevo año.",
+  "Que en este 2027 | nunca falten | los motivos | para brindar, | la salud | y los buenos momentos. | ¡Felices | fiestas!",
+  "Cerrando el 2026 | como se debe: | con muchas risas | y la mejor | compañía. | ¡Que venga | un 2027 | inolvidable!"
+];
 // Música opcional dentro del reel, por estilo. Sube el archivo (mp3 o m4a) a la carpeta de la app.
 //  start = segundo de la canción donde empieza el reel (ej. el drop); bpm = tempo exacto (opcional, si no se detecta solo).
 //  Ojo: Instagram puede silenciar videos con música protegida; usa pistas propias o libres.

@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=18";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=20";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -216,6 +216,8 @@ export async function buildReel(srcs, opts = {}) {
   const P = imgs.map(i => prepPhoto(i, tpl.grade));
   const title = opts.title || "", subtitle = opts.subtitle || "", reelNo = opts.reelNo || 1;
   const handle = opts.handle || "", dj = opts.dj || "";
+  const CAPS = Array.isArray(opts.captions) && opts.captions.length ? opts.captions : T.caps; // mensaje del reel (config.js) o frases de la plantilla
+  const showReelNo = !!opts.showReelNo, brand = opts.brand || ""; // apagados: el usuario no quiere "REEL #N" ni la marca en el video
   const [tMain, ...tRest] = title.split(" - "); const tSub = tRest.join(" - ");
   const seed = (opts.seed ?? reelNo * 7777) + tpl.id.length * 131;
   const R0 = rng(seed);
@@ -305,10 +307,11 @@ export async function buildReel(srcs, opts = {}) {
     drawCover(x, Pp.c, Pp.w, Pp.h, -iw / 2, -chh / 2 + pad, iw, ih, 1.02 + .08 * clamp(k));
     x.restore();
     x.save(); x.translate(0, -chh / 2 + 4); x.rotate(-3 * DEG); x.fillStyle = "rgba(0,194,168,.75)"; x.fillRect(-90, -24, 180, 48); x.restore(); // cinta
-    const cap = T.caps[s.i % T.caps.length];
+    const cap = CAPS[s.i % CAPS.length];
     if (cap) {
-      const sz = fitSize(x, cap, tpl.fonts.body, iw - 40, T.size);
-      animText(x, cap, 0, -chh / 2 + pad + ih + 125, { font: tpl.fonts.body, size: sz, color: C.ink, style: "pop", t: lt - .15, outT: (s.t1 - s.t0) - .2, stagger: .03 });
+      const { size: sz, lines } = wrapFit(x, cap, tpl.fonts.body, iw - 40, T.size, 2, 44);
+      const cy = -chh / 2 + pad + ih + 125 - (lines.length - 1) * sz * .55;
+      lines.forEach((ln, li) => animText(x, ln, 0, cy + li * sz * 1.08, { font: tpl.fonts.body, size: sz, color: C.ink, style: "pop", t: lt - .15 - li * .12, outT: (s.t1 - s.t0) - .2 - li * .12, stagger: .025 }));
     }
     x.restore();
   }
@@ -318,7 +321,7 @@ export async function buildReel(srcs, opts = {}) {
   function drawIntro(x, lt) {
     const onBg = tpl.layout === "polaroid";
     const st = T.intro, maxW = W - 160;
-    let y = H * .27;
+    let y = H * (showReelNo || dj || handle ? .27 : .33);
     if (subtitle) animText(x, subtitle.toUpperCase(), W / 2, y, { font: "700 {s}px Archivo", size: 34, color: onBg ? C.text : C.accent, spacing: 6, style: "rise", t: lt - .1, stagger: .012 });
     const { size, lines } = wrapFit(x, tpl.id === "recuerdos" ? tMain.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()) : tMain.toUpperCase(), tpl.fonts.title, maxW, tpl.id === "club" ? 120 : 104, 4, 52);
     y += 70 + size;
@@ -328,9 +331,9 @@ export async function buildReel(srcs, opts = {}) {
     }));
     y += (lines.length - 1) * size * 1.08 + 40;
     if (tSub) { y += 100; const ss = fitSize(x, tSub, tpl.fonts.script, maxW, 96); animText(x, tSub, W / 2, y, { font: tpl.fonts.script, size: ss, color: onBg ? "#fff" : C.accent, style: "fadeup", t: lt - .9, glow: onBg ? "rgba(90,20,0,.6)" : "rgba(0,0,0,.4)" }); }
-    // chip "REEL #N" en el tiempo 2
+    // chip "REEL #N" en el tiempo 2 (solo si se pide)
     const tc = lt - 2 * SPB;
-    if (tc > 0) {
+    if (showReelNo && tc > 0) {
       const p = E.back(tc / .4), txt = `REEL #${reelNo}`; x.save(); x.font = fnt("800 {s}px Archivo", 44);
       const w = x.measureText(txt).width + 70, cy = H * .72;
       x.translate(W / 2, cy); x.scale(p, p); x.globalAlpha = clamp(tc / .15);
@@ -341,24 +344,24 @@ export async function buildReel(srcs, opts = {}) {
     if (handle) animText(x, handle, W / 2, H * .82 + 64, { font: "600 {s}px Archivo", size: 34, color: onBg ? C.text : C.soft, style: "fadeup", t: lt - 3 * SPB - .2 });
   }
   function drawCaption(x, s, lt) {
-    const cap = T.caps[s.i % T.caps.length]; if (!cap) return;
+    const cap = CAPS[s.i % CAPS.length]; if (!cap) return;
     const dur = s.t1 - s.t0, font = tpl.fonts[T.font] || T.font, maxW = W - 140, y0 = H * (T.y || .8);
     const base = { font, color: col(T.color), style: T.style, glow: T.glow, r: Rf, accent: C.accent, accent2: C.accent2, stroke: T.stroke, strokeColor: T.strokeColor };
     if (T.byBeat) {
-      const words = (T.upper ? cap.toUpperCase() : cap).split(" ");
-      const sizes = words.map(w => fitSize(x, w, font, maxW, T.size)); const sz = Math.min(...sizes);
-      const top = y0 - (words.length - 1) * sz * .55;
-      words.forEach((w, i) => { const st = i * SPB * Math.min(1, dur / SPB / words.length); animText(x, w, W / 2, top + i * sz * 1.05, { ...base, size: sz, t: lt - st, outT: dur - .12 - st }); });
+      const { size: sz, lines } = wrapFit(x, T.upper ? cap.toUpperCase() : cap, font, maxW, T.size, 2, 60);
+      const top = y0 - (lines.length - 1) * sz * .55;
+      lines.forEach((w, i) => { const st = i * SPB * Math.min(1, dur / SPB / lines.length); animText(x, w, W / 2, top + i * sz * 1.05, { ...base, size: sz, t: lt - st, outT: dur - .12 - st }); });
     } else {
-      const sz = fitSize(x, cap, font, maxW, T.size);
-      animText(x, cap, W / 2, y0, { ...base, size: sz, t: lt - .12, outT: dur - .25 });
+      const { size: sz, lines } = wrapFit(x, cap, font, maxW, T.size, 2, 56);
+      const top = y0 - (lines.length - 1) * sz * 1.08;
+      lines.forEach((ln, li) => animText(x, ln, W / 2, top + li * sz * 1.08, { ...base, size: sz, t: lt - .12 - li * .15, outT: dur - .25 }));
     }
   }
   function drawOutro(x, lt) {
     const onBg = tpl.layout === "polaroid", lines = tpl.outro || ["¡Gracias", "por venir!"];
     const font = tpl.id === "club" ? tpl.fonts.title : tpl.fonts.script;
     const sz = Math.min(...lines.map(l => fitSize(x, l, font, W - 160, 140)));
-    lines.forEach((l, i) => animText(x, tpl.id === "club" ? l.toUpperCase() : l, W / 2, H * (handle ? .33 : .4) + i * sz * 1.1, {
+    lines.forEach((l, i) => animText(x, tpl.id === "club" ? l.toUpperCase() : l, W / 2, H * (handle ? .33 : brand ? .4 : .45) + i * sz * 1.1, {
       font, size: sz, color: C.text, style: T.intro === "glitch" ? "stamp" : T.intro, t: lt - .15 - i * .2, r: Rf,
       glow: onBg ? "rgba(90,20,0,.6)" : tpl.id === "club" ? "rgba(255,43,214,.6)" : "rgba(0,0,0,.5)"
     }));
@@ -371,7 +374,7 @@ export async function buildReel(srcs, opts = {}) {
       x.restore();
     }
     const t3 = lt - (handle ? 4 : 2) * SPB, by = handle ? H * .74 : H * .6;
-    animText(x, "PROGRAMA TU MUSICA", W / 2, by, { font: "800 {s}px Archivo", size: 40, color: onBg ? C.text : C.accent, spacing: 6, style: "rise", t: t3, stagger: .015 });
+    if (brand) animText(x, brand, W / 2, by, { font: "800 {s}px Archivo", size: 40, color: onBg ? C.text : C.accent, spacing: 6, style: "rise", t: t3, stagger: .015 });
     if (dj) animText(x, dj, W / 2, by + 70, { font: "600 {s}px Archivo", size: 36, color: onBg ? C.text : C.soft, style: "fadeup", t: t3 - .3 });
   }
 
@@ -621,7 +624,7 @@ async function encodeRealtime(R, onProgress) {
   return { blob: new Blob(chunks, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm" };
 }
 
-// API principal. opts: {template, title, subtitle, reelNo, handle, dj, audio:{src,start,bpm}, onProgress}
+// API principal. opts: {template, title, subtitle, reelNo, captions:[...], handle, dj, audio:{src,start,bpm}, onProgress}
 export async function makeReel(srcs, opts = {}) {
   if (!reelSupported()) throw new Error("unsupported");
   const R = await buildReel(srcs, opts);
