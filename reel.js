@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=20";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=21";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -230,13 +230,17 @@ export async function buildReel(srcs, opts = {}) {
   const segs = []; let b = tpl.introBeats;
   segs.push({ kind: "intro", img: 0, b0: 0, b1: b, motion: "zoomIn" });
   P.forEach((_, i) => { const L = tpl.pattern[i % tpl.pattern.length]; segs.push({ kind: "photo", img: i, i, b0: b, b1: b + L, motion: tpl.motions[i % tpl.motions.length] }); b += L; });
-  segs.push({ kind: "outro", img: P.length - 1, b0: b, b1: b + tpl.outroBeats, motion: "zoomIn" }); b += tpl.outroBeats;
+  // Cierre con texto solo si se pide (opts.outro). Si no, la última foto se alarga y el video termina con un fundido.
+  const outroLines = Array.isArray(opts.outro) && opts.outro.length ? opts.outro : null;
+  if (outroLines) { segs.push({ kind: "outro", img: P.length - 1, b0: b, b1: b + tpl.outroBeats, motion: "zoomIn" }); b += tpl.outroBeats; }
+  else { const ext = Math.max(2, Math.round(tpl.outroBeats / 2)); segs[segs.length - 1].b1 += ext; b += ext; }
   segs.forEach((s, j) => {
     s.t0 = s.b0 * SPB; s.t1 = s.b1 * SPB;
     s.trans = j ? tpl.transitions[(j - 1) % tpl.transitions.length] : null;
     s.d = { dir: R0() < .5 ? 1 : -1, axis: R0() < .7 ? "x" : "y" };
   });
-  const total = b * SPB, TD = Math.min(tpl.transBeats * SPB, 1.5);
+  const total = b * SPB, TD = Math.min(tpl.transBeats * SPB, 1.5), FADE = Math.min(1, SPB * 2);
+  const hudEnd = outroLines ? segs[segs.length - 1].t0 : total - FADE;
 
   // Lienzos
   const cv = mk(W, H), ctx = cv.getContext("2d");
@@ -358,7 +362,7 @@ export async function buildReel(srcs, opts = {}) {
     }
   }
   function drawOutro(x, lt) {
-    const onBg = tpl.layout === "polaroid", lines = tpl.outro || ["¡Gracias", "por venir!"];
+    const onBg = tpl.layout === "polaroid", lines = outroLines || [];
     const font = tpl.id === "club" ? tpl.fonts.title : tpl.fonts.script;
     const sz = Math.min(...lines.map(l => fitSize(x, l, font, W - 160, 140)));
     lines.forEach((l, i) => animText(x, tpl.id === "club" ? l.toUpperCase() : l, W / 2, H * (handle ? .33 : brand ? .4 : .45) + i * sz * 1.1, {
@@ -497,7 +501,7 @@ export async function buildReel(srcs, opts = {}) {
   }
   function hud(x, t, cur) {
     if (cur.kind !== "photo") return;
-    const a = clamp((t - segs[1].t0) / .5) * (1 - clamp((t - (segs[segs.length - 1].t0 - .3)) / .3));
+    const a = clamp((t - segs[1].t0) / .5) * (1 - clamp((t - (hudEnd - .3)) / .3));
     if (a <= 0) return;
     const onBg = tpl.layout === "polaroid", lbox = (tpl.overlays || []).includes("letterbox");
     x.save(); x.globalAlpha = a; x.textAlign = "center"; x.textBaseline = "middle";
@@ -536,6 +540,7 @@ export async function buildReel(srcs, opts = {}) {
     if ((tpl.overlays || []).includes("letterbox")) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, LB); ctx.fillRect(0, H - LB, W, LB); }
     hud(ctx, t, cur);
     if ((tpl.overlays || []).includes("goldFrame")) goldFrame(ctx, t);
+    if (!outroLines) { const f = E.inOut((t - (total - FADE)) / FADE); if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, W, H); } }
   }
 
   return { canvas: cv, total, frame, segs, bpm, audio, tpl };
@@ -624,7 +629,7 @@ async function encodeRealtime(R, onProgress) {
   return { blob: new Blob(chunks, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm" };
 }
 
-// API principal. opts: {template, title, subtitle, reelNo, captions:[...], handle, dj, audio:{src,start,bpm}, onProgress}
+// API principal. opts: {template, title, subtitle, reelNo, captions:[...], outro:[líneas de cierre, opcional], handle, dj, audio:{src,start,bpm}, onProgress}
 export async function makeReel(srcs, opts = {}) {
   if (!reelSupported()) throw new Error("unsupported");
   const R = await buildReel(srcs, opts);

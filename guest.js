@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=20";
-import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=20";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=21";
+import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=21";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -258,7 +258,7 @@ let reelFile = null, reelK = 0, reelSrcs = [], reelBusy = false, thumbs = {};
 // Mensaje del reel N (config.js → REEL_MESSAGES), repartido entre las fotos con la barra |
 const reelCaptions = k => { const m = (REEL_MESSAGES || [])[(k - 1) % Math.max(1, (REEL_MESSAGES || []).length)]; return m ? m.split("|").map(t => t.trim()).filter(Boolean) : null; };
 const reelOpts = id => ({
-  template: id, title: EVENT_NAME, subtitle: REEL_SUBTITLE, reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
+  template: id, title: EVENT_NAME.split(" - ")[0], subtitle: REEL_SUBTITLE, // sin "Bienvenidos" ni "Gracias por venir": los reels se publican en redes reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
   captions: reelCaptions(reelK),
   audio: (REEL_AUDIO || {})[id]
 });
